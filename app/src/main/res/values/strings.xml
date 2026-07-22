@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">희재 SMS 자동전송</string>
+    <string name="action_settings">설정</string>
+    <!-- Strings used for fragments for navigation -->
+    <string name="first_fragment_label">SMS 자동전송</string>
+    <string name="second_fragment_label">상세 정보</string>
+    <string name="action_login">Gmail 로그인</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+
+    <string name="restricted_setting_title">제한된 설정 해제 안내</string>
+    <string name="restricted_setting_message">Android 13 이상 시스템에서는 보안을 위해 직접 설치한 앱의 권한을 제한할 수 있습니다.\n\nSMS 전달 기능을 사용하려면 다음 단계가 필요합니다:\n\n1. 아래 [설정으로 이동] 버튼 클릭\n2. 우측 상단 [:] (더보기) 메뉴 클릭\n3. [제한된 설정 허용] 선택\n4. 시스템 인증(지문/패턴 등) 완료\n5. 다시 [권한] 메뉴에서 SMS 권한 허용</string>
+    <string name="go_to_settings">설정으로 이동</string>
+    <string name="notification_access_title">알림 읽기 권한 필요</string>
+    <string name="notification_access_message">일부 환경에서 문자가 감지되지 않는 문제를 방지하기 위해 알림 읽기 권한이 필요합니다.\n\n설정 화면에서 [희재 SMS 자동전송] 항목을 찾아 활성화해 주세요.</string>
+    <string name="close">닫기</string>
+</resources>

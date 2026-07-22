@@ -1,0 +1,110 @@
+package lhj.smsforward.account
+
+import android.content.Intent
+import android.util.Log
+import android.widget.Toast
+import androidx.activity.result.ActivityResultLauncher
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
+import com.google.android.gms.auth.UserRecoverableAuthException
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import lhj.smsforward.db.AppDatabase
+import lhj.smsforward.db.GlobalSetting
+
+class CustomAccountManager (
+    private val activity: FragmentActivity,
+    private val authLauncher: ActivityResultLauncher<Intent>,
+    private val onAccountConfigured: () -> Unit
+){
+
+    fun pickAccount() {
+        val clientId = GoogleAuthHelper.CLIENT_WEB_ID
+        val credentialManager = CredentialManager.create(activity)
+
+        val googleIdOption: GetGoogleIdOption = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setServerClientId(clientId)
+            .build()
+
+        val request: GetCredentialRequest = GetCredentialRequest.Builder()
+            .addCredentialOption(googleIdOption)
+            .build()
+
+        activity.lifecycleScope.launch {
+            try {
+                val result = credentialManager.getCredential(
+                    request = request,
+                    context = activity,
+                )
+                val credential = result.credential
+                if (credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                    val googleIdTokenCredential = GoogleIdTokenCredential.createFrom(credential.data)
+                    val accountName = googleIdTokenCredential.id
+
+                    saveAccountToDb(accountName)
+                    Toast.makeText(activity, "로그인 완료: $accountName", Toast.LENGTH_SHORT).show()
+                    authorizeAccount(accountName)
+                } else if (credential is GoogleIdTokenCredential) {
+                    val email = credential.id
+                    saveAccountToDb(email)
+                    Toast.makeText(activity, "로그인 완료: $email", Toast.LENGTH_SHORT).show()
+                    authorizeAccount(email)
+                }
+            } catch (e: GetCredentialException) {
+                Log.e("SettingsFragment", "Credential Manager failed", e)
+                Toast.makeText(activity, "로그인 실패: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun authorizeAccount(accountName: String) {
+        activity.lifecycleScope.launch(Dispatchers.IO) {
+            val credential = GoogleAccountCredential.usingOAuth2(
+                activity.applicationContext,
+                listOf("https://www.googleapis.com/auth/gmail.send")
+            )
+            credential.selectedAccountName = accountName
+
+            try {
+                credential.getToken()
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(activity, "이메일 발송 권한 확인됨", Toast.LENGTH_SHORT).show()
+                    onAccountConfigured()
+                }
+            } catch (e: UserRecoverableAuthException) {
+                withContext(Dispatchers.Main) {
+                    authLauncher.launch(e.intent)
+                }
+            } catch (e: Exception) {
+                Log.e("AccountManager", "Error during authorization", e)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(activity, "권한 확인 중 오류: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+                clearAccountDb()
+            }
+        }
+    }
+
+    private fun saveAccountToDb(accountName: String) {
+        val db = AppDatabase.getDatabase(activity)
+        activity.lifecycleScope.launch {
+            db.appDao().setSetting(GlobalSetting("google_account", accountName))
+        }
+    }
+
+    private fun clearAccountDb() {
+        val db = AppDatabase.getDatabase(activity)
+        activity.lifecycleScope.launch {
+            db.appDao().setSetting(GlobalSetting("google_account", ""))
+        }
+    }
+}
