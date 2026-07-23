@@ -90,12 +90,13 @@ class ListFragment : Fragment() {
     }
 
     private fun addItem(input: String) {
+        val trimmedInput = input.trim()
         val db = AppDatabase.getDatabase(requireContext())
         lifecycleScope.launch {
             if (type == 0) {
-                db.appDao().insertRecipient(Recipient(ruleSetId = ruleId, name = "", email = input))
+                db.appDao().insertRecipient(Recipient(ruleSetId = ruleId, name = "", email = trimmedInput))
             } else {
-                db.appDao().insertKeyword(Keyword(ruleSetId = ruleId, word = input))
+                db.appDao().insertKeyword(Keyword(ruleSetId = ruleId, word = trimmedInput))
             }
             binding.editInput.text.clear()
             loadItems()

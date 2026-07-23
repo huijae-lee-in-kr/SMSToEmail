@@ -1,6 +1,7 @@
 package lhj.smsforward.db
 
 import androidx.room.*
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface AppDao {
@@ -42,7 +43,7 @@ interface AppDao {
     suspend fun insertHistory(history: History)
 
     @Query("SELECT * FROM history ORDER BY timestamp DESC")
-    suspend fun getAllHistory(): List<History>
+    fun getAllHistory(): Flow<List<History>>
 
     @Query("DELETE FROM history")
     suspend fun deleteAllHistory()
@@ -52,4 +53,13 @@ interface AppDao {
 
     @Query("SELECT value FROM global_settings WHERE `key` = :key")
     suspend fun getSetting(key: String): String?
+
+    @Insert
+    suspend fun insertDebugLog(log: DebugLog)
+
+    @Query("SELECT * FROM debug_logs ORDER BY timestamp DESC")
+    fun getAllDebugLogs(): Flow<List<DebugLog>>
+
+    @Query("DELETE FROM debug_logs")
+    suspend fun deleteAllDebugLogs()
 }

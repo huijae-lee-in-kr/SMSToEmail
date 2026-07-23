@@ -20,8 +20,8 @@ android {
         applicationId = "lhj.smsforward"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.0.2"
+        versionCode = 3
+        versionName = "0.0.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         
@@ -30,6 +30,10 @@ android {
 
         val slackWebhook = localProperties.getProperty("slack_webhook") ?: ""
         buildConfigField("String", "SLACK_WEBHOOK", "\"$slackWebhook\"")
+    }
+
+    ksp {
+        arg("room.schemaLocation", "$projectDir/schemas")
     }
 
     signingConfigs {
@@ -66,8 +70,9 @@ android {
         val variant = this
         variant.outputs.all {
             val output = this as com.android.build.gradle.internal.api.ApkVariantOutputImpl
-            // 파일명에 한글이 포함될 경우 빌드 환경에 따라 에러가 발생할 수 있어 영문으로 변경
-            output.outputFileName = "SMSForward-${variant.name}.apk"
+            val versionName = variant.versionName
+            // 파일명에 버전 정보를 포함하도록 수정 (버전을 빌드 타입 앞에 배치)
+            output.outputFileName = "SMSForward-v${versionName}-${variant.name}.apk"
         }
     }
 

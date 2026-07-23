@@ -53,5 +53,14 @@
         android:id="@+id/SettingsFragment"
         android:name="lhj.smsforward.SettingsFragment"
         android:label="설정"
-        tools:layout="@layout/fragment_settings" />
+        tools:layout="@layout/fragment_settings">
+        <action
+            android:id="@+id/action_SettingsFragment_to_DebugConsoleFragment"
+            app:destination="@id/DebugConsoleFragment" />
+    </fragment>
+    <fragment
+        android:id="@+id/DebugConsoleFragment"
+        android:name="lhj.smsforward.DebugConsoleFragment"
+        android:label="디버그 콘솔"
+        tools:layout="@layout/fragment_debug_console" />
 </navigation>

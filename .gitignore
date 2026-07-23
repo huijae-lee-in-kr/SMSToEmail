@@ -13,3 +13,4 @@ captures/
 webhook.txt
 oAuth-Web.json
 oAuth.json
+.kotlin/

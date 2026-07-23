@@ -45,6 +45,15 @@ data class GlobalSetting(
     val value: String?
 )
 
+@Entity(tableName = "debug_logs")
+data class DebugLog(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val timestamp: Long,
+    val tag: String,
+    val message: String,
+    val details: String? = null
+)
+
 data class RuleSetWithDetails(
     @Embedded val ruleSet: RuleSet,
     @Relation(

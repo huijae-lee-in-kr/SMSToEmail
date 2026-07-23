@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import lhj.smsforward.db.AppDatabase
+import lhj.smsforward.db.DebugLog
 import lhj.smsforward.db.History
 
 object ForwardingManager {
@@ -13,6 +14,21 @@ object ForwardingManager {
     
     // To prevent duplicate processing (e.g., both SMS Receiver and Notification Listener catch the same message)
     private val processedCache = mutableSetOf<String>()
+
+    private suspend fun addDebugLog(context: Context, tag: String, message: String, details: String? = null) {
+        val db = AppDatabase.getDatabase(context)
+        val debugEnabled = db.appDao().getSetting("debug_enabled") == "true"
+        if (debugEnabled) {
+            db.appDao().insertDebugLog(
+                DebugLog(
+                    timestamp = System.currentTimeMillis(),
+                    tag = tag,
+                    message = message,
+                    details = details
+                )
+            )
+        }
+    }
 
     fun checkAndForward(context: Context, sender: String, body: String) {
         val cacheKey = "${sender}_${body}"
@@ -30,6 +46,8 @@ object ForwardingManager {
 
         val db = AppDatabase.getDatabase(context)
         CoroutineScope(Dispatchers.IO).launch {
+            addDebugLog(context, "MONITOR", "메시지 수신됨", "발신: $sender\n내용: $body")
+            
             val accountName = db.appDao().getSetting("google_account")
             val slackWebHook = db.appDao().getSetting("slack_webhook")
             val ruleSets = db.appDao().getAllRuleSetsWithDetails()
@@ -41,14 +59,19 @@ object ForwardingManager {
             
             if (matchingRules.isEmpty()) {
                 Log.d(TAG, "No matching rules for message from $sender")
+                addDebugLog(context, "FILTER", "일치하는 규칙 없음", "발신: $sender")
                 return@launch
             }
 
+            val ruleNames = matchingRules.joinToString(", ") { it.ruleSet.name }
+            addDebugLog(context, "FILTER", "규칙 일치함: $ruleNames", "발신: $sender")
+
             // Send to Slack
             if (!slackWebHook.isNullOrBlank()) {
-                val ruleNames = matchingRules.joinToString(", ") { it.ruleSet.name }
                 val slackMessage = "SMS 전달됨 (규칙: $ruleNames)\n발신: $sender\n내용: $body"
                 val slackResult = SlackSender.sendToSlack(slackWebHook, slackMessage)
+                
+                addDebugLog(context, "SEND", "Slack 전송 결과: ${if (slackResult) "성공" else "실패"}", "규칙: $ruleNames")
                 
                 db.appDao().insertHistory(
                     History(
@@ -73,6 +96,8 @@ object ForwardingManager {
                         
                     val result = EmailSender.sendEmail(context, accountName, recipient.email, "Forwarded SMS from $sender", body)
                     
+                    addDebugLog(context, "SEND", "Email 전송 결과: ${if (result.isSuccess) "성공" else "실패"}", "수신자: ${recipient.email}\n에러: ${result.exceptionOrNull()?.message ?: "없음"}")
+
                     db.appDao().insertHistory(
                         History(
                             type = "Email",

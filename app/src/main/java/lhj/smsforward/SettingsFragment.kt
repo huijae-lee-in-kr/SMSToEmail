@@ -20,11 +20,13 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import com.google.android.material.switchmaterial.SwitchMaterial
 import lhj.smsforward.account.CustomAccountManager
 import lhj.smsforward.db.AppDatabase
 import lhj.smsforward.db.GlobalSetting
 import lhj.smsforward.db.Keyword
 import lhj.smsforward.db.RuleSet
+import androidx.navigation.fragment.findNavController
 
 class SettingsFragment : Fragment() {
 
@@ -73,6 +75,23 @@ class SettingsFragment : Fragment() {
         view.findViewById<TextView>(R.id.btn_debug).setOnClickListener {
             ForwardingManager.checkAndForward(requireContext(), "me", "[삼성 월렛] 테스트테스트테스트")
             Toast.makeText(requireContext(), "테스트 SMS 처리를 시작했습니다.", Toast.LENGTH_SHORT).show()
+        }
+
+        val switchDebugLog = view.findViewById<SwitchMaterial>(R.id.switch_debug_log)
+        val db = AppDatabase.getDatabase(requireContext())
+        lifecycleScope.launch {
+            val isEnabled = db.appDao().getSetting("debug_enabled") == "true"
+            switchDebugLog.isChecked = isEnabled
+        }
+
+        switchDebugLog.setOnCheckedChangeListener { _, isChecked ->
+            lifecycleScope.launch {
+                db.appDao().setSetting(GlobalSetting("debug_enabled", isChecked.toString()))
+            }
+        }
+
+        view.findViewById<TextView>(R.id.btn_debug_console).setOnClickListener {
+            findNavController().navigate(R.id.action_SettingsFragment_to_DebugConsoleFragment)
         }
     }
 

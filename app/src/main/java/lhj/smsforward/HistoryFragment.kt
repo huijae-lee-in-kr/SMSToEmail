@@ -10,8 +10,10 @@ import androidx.core.view.MenuProvider
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import lhj.smsforward.databinding.FragmentHistoryBinding
 import lhj.smsforward.db.AppDatabase
@@ -37,8 +39,6 @@ class HistoryFragment : Fragment() {
         menuHost.addMenuProvider(object : MenuProvider {
             override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
                 menuInflater.inflate(R.menu.menu_history, menu)
-                // 기존 메인 메뉴 항목 숨기기
-                menu.findItem(R.id.action_settings)?.isVisible = false
             }
 
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
@@ -101,9 +101,12 @@ class HistoryFragment : Fragment() {
 
     private fun loadHistory() {
         val db = AppDatabase.getDatabase(requireContext())
-        lifecycleScope.launch {
-            val historyList = db.appDao().getAllHistory()
-            adapter.submitList(historyList)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                db.appDao().getAllHistory().collectLatest { historyList ->
+                    adapter.submitList(historyList)
+                }
+            }
         }
     }
 
@@ -127,7 +130,6 @@ class HistoryFragment : Fragment() {
         val db = AppDatabase.getDatabase(requireContext())
         lifecycleScope.launch {
             db.appDao().deleteAllHistory()
-            loadHistory()
             Toast.makeText(context, "모든 이력이 삭제되었습니다.", Toast.LENGTH_SHORT).show()
         }
     }
