@@ -19,6 +19,9 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.Spinner
 import androidx.core.content.ContextCompat
 import com.google.android.material.switchmaterial.SwitchMaterial
 import lhj.smsforward.account.CustomAccountManager
@@ -33,6 +36,8 @@ class SettingsFragment : Fragment() {
     private var accountManager: CustomAccountManager? = null
     private lateinit var authLauncher: ActivityResultLauncher<Intent>
 
+    private lateinit var spinnerAdapter: ArrayAdapter<String>
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         authLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -40,6 +45,11 @@ class SettingsFragment : Fragment() {
                 Toast.makeText(requireContext(), "권한 허용 완료", Toast.LENGTH_SHORT).show()
             }
         }
+        spinnerAdapter = ArrayAdapter<String>(
+            requireContext(),
+            android.R.layout.simple_spinner_item,
+            arrayOf("0", "1", "2", "3", "4", "5"))
+        spinnerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
     }
 
     override fun onCreateView(
@@ -64,17 +74,22 @@ class SettingsFragment : Fragment() {
             showSlackWebHookDialog()
         }
 
+        val spinner = view.findViewById<Spinner>(R.id.spinner_retry)
+        spinner.adapter = spinnerAdapter
+        
+        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                selectRetryCount(position)
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
         view.findViewById<TextView>(R.id.btn_templates).setOnClickListener {
             showTemplateDialog()
         }
 
         view.findViewById<TextView>(R.id.btn_permissions).setOnClickListener {
             showPermissionsDialog()
-        }
-
-        view.findViewById<TextView>(R.id.btn_debug).setOnClickListener {
-            ForwardingManager.checkAndForward(requireContext(), "me", "[삼성 월렛] 테스트테스트테스트")
-            Toast.makeText(requireContext(), "테스트 SMS 처리를 시작했습니다.", Toast.LENGTH_SHORT).show()
         }
 
         val switchDebugLog = view.findViewById<SwitchMaterial>(R.id.switch_debug_log)
@@ -93,6 +108,12 @@ class SettingsFragment : Fragment() {
         view.findViewById<TextView>(R.id.btn_debug_console).setOnClickListener {
             findNavController().navigate(R.id.action_SettingsFragment_to_DebugConsoleFragment)
         }
+        
+        lifecycleScope.launch {
+            val retryCount = db.appDao().getSetting("retry_count")?.toInt() ?: 1
+            spinner.setSelection(retryCount)
+        }
+
     }
 
     private fun showPermissionsDialog() {
@@ -216,5 +237,11 @@ class SettingsFragment : Fragment() {
         }
     }
 
+    private fun selectRetryCount(count: Int) {
+        val db = AppDatabase.getDatabase(requireContext())
+        lifecycleScope.launch {
+            db.appDao().setSetting(GlobalSetting("retry_count", count.toString()))
+        }
+    }
 
 }

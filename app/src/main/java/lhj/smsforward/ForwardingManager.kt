@@ -2,12 +2,13 @@ package lhj.smsforward
 
 import android.content.Context
 import android.util.Log
+import androidx.work.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import lhj.smsforward.db.AppDatabase
 import lhj.smsforward.db.DebugLog
-import lhj.smsforward.db.History
+import java.util.concurrent.TimeUnit
 
 object ForwardingManager {
     private const val TAG = "ForwardingManager"
@@ -45,11 +46,14 @@ object ForwardingManager {
         }
 
         val db = AppDatabase.getDatabase(context)
+        val workManager = WorkManager.getInstance(context)
+
         CoroutineScope(Dispatchers.IO).launch {
             addDebugLog(context, "MONITOR", "메시지 수신됨", "발신: $sender\n내용: $body")
             
             val accountName = db.appDao().getSetting("google_account")
             val slackWebHook = db.appDao().getSetting("slack_webhook")
+            val retryCount = db.appDao().getSetting("retry_count")?.toInt() ?: 1
             val ruleSets = db.appDao().getAllRuleSetsWithDetails()
             val stamp = System.currentTimeMillis()
             
@@ -66,50 +70,50 @@ object ForwardingManager {
             val ruleNames = matchingRules.joinToString(", ") { it.ruleSet.name }
             addDebugLog(context, "FILTER", "규칙 일치함: $ruleNames", "발신: $sender")
 
-            // Send to Slack
-            if (!slackWebHook.isNullOrBlank()) {
-                val slackMessage = "SMS 전달됨 (규칙: $ruleNames)\n발신: $sender\n내용: $body"
-                val slackResult = SlackSender.sendToSlack(slackWebHook, slackMessage)
-                
-                addDebugLog(context, "SEND", "Slack 전송 결과: ${if (slackResult) "성공" else "실패"}", "규칙: $ruleNames")
-                
-                db.appDao().insertHistory(
-                    History(
-                        type = "Slack",
-                        ruleName = ruleNames,
-                        timestamp = stamp,
-                        sender = sender,
-                        body = body,
-                        recipientEmail = "Slack WebHook",
-                        isSuccess = slackResult,
-                        errorMessage = if (slackResult) null else "Slack 전송 실패"
-                    )
-                )
-            }
+            // Send to Slack via WorkManager
+//            if (!slackWebHook.isNullOrBlank()) {
+//                val slackData = workDataOf(
+//                    "slackWebHook" to slackWebHook,
+//                    "sender" to sender,
+//                    "body" to body,
+//                    "ruleNames" to ruleNames,
+//                    "timestamp" to stamp,
+//                    "retryCount" to retryCount
+//                )
+//
+//                val slackWorkRequest = OneTimeWorkRequestBuilder<SlackForwardWorker>()
+//                    .setInputData(slackData)
+//                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+//                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+//                    .build()
+//
+//                workManager.enqueue(slackWorkRequest)
+//            }
 
-            // Send via Email
+            // Send via Email via WorkManager
             if (!accountName.isNullOrBlank()) {
                 val allRecipients = matchingRules.flatMap { it.recipients }.distinctBy { it.email }
                 for (recipient in allRecipients) {
-                    val ruleNames = matchingRules.filter { rule -> rule.recipients.any { it.email == recipient.email } }
+                    val ruleNamesForRecipient = matchingRules.filter { rule -> rule.recipients.any { it.email == recipient.email } }
                         .joinToString(", ") { it.ruleSet.name }
                         
-                    val result = EmailSender.sendEmail(context, accountName, recipient.email, "Forwarded SMS from $sender", body)
-                    
-                    addDebugLog(context, "SEND", "Email 전송 결과: ${if (result.isSuccess) "성공" else "실패"}", "수신자: ${recipient.email}\n에러: ${result.exceptionOrNull()?.message ?: "없음"}")
-
-                    db.appDao().insertHistory(
-                        History(
-                            type = "Email",
-                            ruleName = ruleNames,
-                            timestamp = stamp,
-                            sender = sender,
-                            body = body,
-                            recipientEmail = recipient.email,
-                            isSuccess = result.isSuccess,
-                            errorMessage = result.exceptionOrNull()?.message
-                        )
+                    val emailData = workDataOf(
+                        "accountName" to accountName,
+                        "recipientEmail" to recipient.email,
+                        "sender" to sender,
+                        "body" to body,
+                        "ruleNames" to ruleNamesForRecipient,
+                        "timestamp" to stamp,
+                        "retryCount" to retryCount
                     )
+
+                    val emailWorkRequest = OneTimeWorkRequestBuilder<EmailForwardWorker>()
+                        .setInputData(emailData)
+                        .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                        .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                        .build()
+
+                    workManager.enqueue(emailWorkRequest)
                 }
             }
         }
