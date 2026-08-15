@@ -7,6 +7,8 @@ import androidx.work.WorkerParameters
 import lhj.smsforward.db.AppDatabase
 import lhj.smsforward.db.DebugLog
 import lhj.smsforward.db.History
+import lhj.smsforward.db.DbUtil
+import lhj.smsforward.db.SettingKeys
 
 class SlackForwardWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     
@@ -54,9 +56,9 @@ class SlackForwardWorker(context: Context, params: WorkerParameters) : Coroutine
     }
 
     private suspend fun addDebugLog(context: Context, tag: String, message: String, details: String? = null) {
-        val db = AppDatabase.getDatabase(context)
-        val debugEnabled = db.appDao().getSetting("debug_enabled") == "true"
+        val debugEnabled = DbUtil.getBooleanSetting(context, SettingKeys.DEBUG_ENABLED)
         if (debugEnabled) {
+            val db = AppDatabase.getDatabase(context)
             db.appDao().insertDebugLog(
                 DebugLog(
                     timestamp = System.currentTimeMillis(),

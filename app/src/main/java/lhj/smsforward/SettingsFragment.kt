@@ -7,7 +7,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,17 +20,21 @@ import android.net.Uri
 import android.provider.Settings
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
-import android.widget.Spinner
 import androidx.core.content.ContextCompat
-import com.google.android.material.switchmaterial.SwitchMaterial
 import lhj.smsforward.account.CustomAccountManager
 import lhj.smsforward.db.AppDatabase
-import lhj.smsforward.db.GlobalSetting
+import lhj.smsforward.db.DbUtil
 import lhj.smsforward.db.Keyword
 import lhj.smsforward.db.RuleSet
+import lhj.smsforward.db.SettingKeys
 import androidx.navigation.fragment.findNavController
+import lhj.smsforward.databinding.FragmentSettingsBinding
+import lhj.smsforward.databinding.SimpleInputBinding
 
 class SettingsFragment : Fragment() {
+
+    private var _binding: FragmentSettingsBinding? = null
+    private val binding get() = _binding!!
 
     private var accountManager: CustomAccountManager? = null
     private lateinit var authLauncher: ActivityResultLauncher<Intent>
@@ -55,8 +58,9 @@ class SettingsFragment : Fragment() {
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
-        return inflater.inflate(R.layout.fragment_settings, container, false)
+    ): View {
+        _binding = FragmentSettingsBinding.inflate(inflater, container, false)
+        return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -66,54 +70,99 @@ class SettingsFragment : Fragment() {
             // Callback can be empty or used for other updates
         }
 
-        view.findViewById<TextView>(R.id.btn_login).setOnClickListener {
+        binding.btnLogin.setOnClickListener {
             accountManager?.pickAccount()
         }
 
-        view.findViewById<TextView>(R.id.btn_slack).setOnClickListener {
+        binding.btnSlack.setOnClickListener {
             showSlackWebHookDialog()
         }
 
-        val spinner = view.findViewById<Spinner>(R.id.spinner_retry)
-        spinner.adapter = spinnerAdapter
+        binding.spinnerRetry.adapter = spinnerAdapter
         
-        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+        binding.spinnerRetry.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 selectRetryCount(position)
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
-        view.findViewById<TextView>(R.id.btn_templates).setOnClickListener {
+        binding.btnTemplates.setOnClickListener {
             showTemplateDialog()
         }
 
-        view.findViewById<TextView>(R.id.btn_permissions).setOnClickListener {
+        binding.btnPermissions.setOnClickListener {
             showPermissionsDialog()
         }
 
-        val switchDebugLog = view.findViewById<SwitchMaterial>(R.id.switch_debug_log)
-        val db = AppDatabase.getDatabase(requireContext())
         lifecycleScope.launch {
-            val isEnabled = db.appDao().getSetting("debug_enabled") == "true"
-            switchDebugLog.isChecked = isEnabled
+            val isEnabled = DbUtil.getBooleanSetting(requireContext(), SettingKeys.DEBUG_ENABLED)
+            binding.switchDebugLog.isChecked = isEnabled
         }
 
-        switchDebugLog.setOnCheckedChangeListener { _, isChecked ->
+        binding.switchDebugLog.setOnCheckedChangeListener { _, isChecked ->
             lifecycleScope.launch {
-                db.appDao().setSetting(GlobalSetting("debug_enabled", isChecked.toString()))
+                DbUtil.setSetting(requireContext(), SettingKeys.DEBUG_ENABLED, isChecked)
             }
         }
 
-        view.findViewById<TextView>(R.id.btn_debug_console).setOnClickListener {
+        binding.btnDebugConsole.setOnClickListener {
             findNavController().navigate(R.id.action_SettingsFragment_to_DebugConsoleFragment)
+        }
+
+        binding.switchUseSmtp.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked) {
+                showInputPasswordDialog()
+            } else {
+                updateAppPasswordLayout(false)
+                lifecycleScope.launch {
+                    DbUtil.setSetting(requireContext(), SettingKeys.USE_SMTP, false)
+                }
+            }
+
+        }
+
+        binding.showAppPasswd.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked) {
+                showInputPasswordDialog()
+            } else {
+                binding.textAppPasswd.text = "********"
+                lifecycleScope.launch {
+                    DbUtil.setSetting(requireContext(), SettingKeys.USE_SMTP, false)
+                }
+            }
         }
         
         lifecycleScope.launch {
-            val retryCount = db.appDao().getSetting("retry_count")?.toInt() ?: 1
-            spinner.setSelection(retryCount)
+            val retryCount = DbUtil.getIntSetting(requireContext(), SettingKeys.RETRY_COUNT, 1)
+            binding.spinnerRetry.setSelection(retryCount)
         }
 
+        lifecycleScope.launch {
+            val usingSmtp = DbUtil.getBooleanSetting(requireContext(), SettingKeys.USE_SMTP)
+            val appPassword = DbUtil.getStringSetting(requireContext(), SettingKeys.APP_PASSWORD) ?: ""
+
+            if (usingSmtp) {
+                if(appPassword.isNotEmpty()) {
+                    updateAppPasswordLayout(true)
+                } else {
+                    DbUtil.setSetting(requireContext(), SettingKeys.APP_PASSWORD, "")
+                    updateAppPasswordLayout(false)
+                }
+            } else {
+                updateAppPasswordLayout(false)
+            }
+        }
+    }
+
+    private fun updateAppPasswordLayout(visible: Boolean) {
+        if (visible) {
+            binding.appPasswdLayout.visibility = View.VISIBLE
+            binding.showAppPasswd.isChecked = false
+            binding.textAppPasswd.text = "********"
+        } else {
+            binding.appPasswdLayout.visibility = View.GONE
+        }
     }
 
     private fun showPermissionsDialog() {
@@ -178,12 +227,12 @@ class SettingsFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         accountManager = null
+        _binding = null
     }
 
     private fun showSlackWebHookDialog() {
-        val db = AppDatabase.getDatabase(requireContext())
         lifecycleScope.launch {
-            val currentWebHook = db.appDao().getSetting("slack_webhook") ?: ""
+            val currentWebHook = DbUtil.getStringSetting(requireContext(), SettingKeys.SLACK_WEBHOOK) ?: ""
             
             val editText = EditText(requireContext()).apply {
                 setText(currentWebHook)
@@ -202,7 +251,7 @@ class SettingsFragment : Fragment() {
                 .setPositiveButton("저장") { _, _ ->
                     val newWebHook = editText.text.toString()
                     lifecycleScope.launch {
-                        db.appDao().setSetting(GlobalSetting("slack_webhook", newWebHook))
+                        DbUtil.setSetting(requireContext(), SettingKeys.SLACK_WEBHOOK, newWebHook)
                         Toast.makeText(requireContext(), "저장되었습니다.", Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -238,9 +287,39 @@ class SettingsFragment : Fragment() {
     }
 
     private fun selectRetryCount(count: Int) {
-        val db = AppDatabase.getDatabase(requireContext())
         lifecycleScope.launch {
-            db.appDao().setSetting(GlobalSetting("retry_count", count.toString()))
+            DbUtil.setSetting(requireContext(), SettingKeys.RETRY_COUNT, count)
+        }
+    }
+
+    private fun showInputPasswordDialog() {
+        lifecycleScope.launch {
+            val appPassword = DbUtil.getStringSetting(requireContext(), SettingKeys.APP_PASSWORD) ?: ""
+            val inputLayout = SimpleInputBinding.inflate(layoutInflater, null, false)
+            if (appPassword.isNotEmpty()) {
+                inputLayout.inputPassword.setText(appPassword)
+            }
+            AlertDialog.Builder(requireContext())
+                .setView(inputLayout.root)
+                .setPositiveButton("확인") {dlg, _ ->
+                    inputLayout.inputPassword.text.toString().let {
+                        if (it.isNotEmpty()) {
+                            lifecycleScope.launch {
+                                DbUtil.setSetting(requireContext(), SettingKeys.APP_PASSWORD, it)
+                                DbUtil.setSetting(requireContext(), SettingKeys.USE_SMTP, true)
+                            }
+                            updateAppPasswordLayout(true)
+                            dlg.dismiss()
+                        }
+                    }
+                }
+                .setNegativeButton("취소") {dlg, _ ->
+                    lifecycleScope.launch {
+                        DbUtil.setSetting(requireContext(), SettingKeys.USE_SMTP, false)
+                    }
+                    dlg.dismiss()
+                }
+
         }
     }
 

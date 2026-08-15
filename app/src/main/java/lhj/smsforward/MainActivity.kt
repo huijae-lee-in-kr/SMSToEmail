@@ -26,8 +26,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 import lhj.smsforward.account.CustomAccountManager
 import lhj.smsforward.databinding.ActivityMainBinding
-import lhj.smsforward.db.AppDatabase
-import lhj.smsforward.db.GlobalSetting
+import lhj.smsforward.db.DbUtil
+import lhj.smsforward.db.SettingKeys
 
 class MainActivity : AppCompatActivity() {
 
@@ -108,11 +108,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun initializeWebHook() {
-        val db = AppDatabase.getDatabase(this)
         lifecycleScope.launch {
-            val existing = db.appDao().getSetting("slack_webhook")
+            val existing = DbUtil.getStringSetting(this@MainActivity, SettingKeys.SLACK_WEBHOOK)
             if (existing == null) {
-                db.appDao().setSetting(GlobalSetting("slack_webhook", DEFAULT_HOOK))
+                DbUtil.setSetting(this@MainActivity, SettingKeys.SLACK_WEBHOOK, DEFAULT_HOOK)
             }
         }
     }
@@ -143,9 +142,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun ensureAccountConfigured() {
-        val db = AppDatabase.getDatabase(this)
         lifecycleScope.launch {
-            val account = db.appDao().getSetting("google_account")
+            val account = DbUtil.getStringSetting(this@MainActivity, SettingKeys.GOOGLE_ACCOUNT)
             if (account.isNullOrEmpty()) {
                 accountManager?.pickAccount()
             } else {

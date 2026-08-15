@@ -17,8 +17,8 @@ import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccoun
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import lhj.smsforward.db.AppDatabase
-import lhj.smsforward.db.GlobalSetting
+import lhj.smsforward.db.DbUtil
+import lhj.smsforward.db.SettingKeys
 
 class CustomAccountManager (
     private val activity: FragmentActivity,
@@ -95,16 +95,14 @@ class CustomAccountManager (
     }
 
     private fun saveAccountToDb(accountName: String) {
-        val db = AppDatabase.getDatabase(activity)
         activity.lifecycleScope.launch {
-            db.appDao().setSetting(GlobalSetting("google_account", accountName))
+            DbUtil.setSetting(activity, SettingKeys.GOOGLE_ACCOUNT, accountName)
         }
     }
 
     private fun clearAccountDb() {
-        val db = AppDatabase.getDatabase(activity)
         activity.lifecycleScope.launch {
-            db.appDao().setSetting(GlobalSetting("google_account", ""))
+            DbUtil.setSetting(activity, SettingKeys.GOOGLE_ACCOUNT, "")
         }
     }
 }

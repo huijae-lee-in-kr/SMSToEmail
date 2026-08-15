@@ -8,6 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import lhj.smsforward.db.AppDatabase
 import lhj.smsforward.db.DebugLog
+import lhj.smsforward.db.DbUtil
+import lhj.smsforward.db.SettingKeys
 import java.util.concurrent.TimeUnit
 
 object ForwardingManager {
@@ -17,9 +19,9 @@ object ForwardingManager {
     private val processedCache = mutableSetOf<String>()
 
     private suspend fun addDebugLog(context: Context, tag: String, message: String, details: String? = null) {
-        val db = AppDatabase.getDatabase(context)
-        val debugEnabled = db.appDao().getSetting("debug_enabled") == "true"
+        val debugEnabled = DbUtil.getBooleanSetting(context, SettingKeys.DEBUG_ENABLED)
         if (debugEnabled) {
+            val db = AppDatabase.getDatabase(context)
             db.appDao().insertDebugLog(
                 DebugLog(
                     timestamp = System.currentTimeMillis(),
@@ -51,9 +53,9 @@ object ForwardingManager {
         CoroutineScope(Dispatchers.IO).launch {
             addDebugLog(context, "MONITOR", "메시지 수신됨", "발신: $sender\n내용: $body")
             
-            val accountName = db.appDao().getSetting("google_account")
-            val slackWebHook = db.appDao().getSetting("slack_webhook")
-            val retryCount = db.appDao().getSetting("retry_count")?.toInt() ?: 1
+            val accountName = DbUtil.getStringSetting(context, SettingKeys.GOOGLE_ACCOUNT)
+            val slackWebHook = DbUtil.getStringSetting(context, SettingKeys.SLACK_WEBHOOK)
+            val retryCount = DbUtil.getIntSetting(context, SettingKeys.RETRY_COUNT, 1)
             val ruleSets = db.appDao().getAllRuleSetsWithDetails()
             val stamp = System.currentTimeMillis()
             
