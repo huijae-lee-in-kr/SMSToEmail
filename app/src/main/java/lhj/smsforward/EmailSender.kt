@@ -11,14 +11,29 @@ import com.google.api.services.gmail.Gmail
 import com.google.api.services.gmail.model.Message
 import java.io.ByteArrayOutputStream
 import java.util.Properties
+import javax.mail.Authenticator
+import javax.mail.PasswordAuthentication
 import javax.mail.Session
+import javax.mail.Transport
 import javax.mail.internet.InternetAddress
 import javax.mail.internet.MimeMessage
 
 object EmailSender {
     private const val TAG = "EmailSender"
 
-    fun sendEmail(context: Context, accountName: String, to: String, subject: String, body: String): Result<Unit> {
+    fun sendEmail(
+        context: Context,
+        accountName: String,
+        to: String,
+        subject: String,
+        body: String,
+        useSmtp: Boolean = false,
+        appPassword: String? = null
+    ): Result<Unit> {
+        if (useSmtp && !appPassword.isNullOrBlank()) {
+            return sendEmailViaSmtp(accountName, appPassword, to, subject, body)
+        }
+
         val credential = GoogleAccountCredential.usingOAuth2(
             context, listOf("https://www.googleapis.com/auth/gmail.send")
         ).setSelectedAccountName(accountName)
@@ -33,13 +48,50 @@ object EmailSender {
             val mimeMessage = createEmail(to, accountName, subject, body)
             val message = createMessageWithEmail(mimeMessage)
             service.users().messages().send("me", message).execute()
-            Log.d(TAG, "Email sent successfully to $to")
+            Log.d(TAG, "Email sent successfully via Gmail API to $to")
             Result.success(Unit)
         } catch (e: UserRecoverableAuthIOException) {
             Log.e(TAG, "UserRecoverableAuthIOException: Authorization required.", e)
             Result.failure(e)
         } catch (e: Exception) {
-            Log.e(TAG, "Error sending email", e)
+            Log.e(TAG, "Error sending email via Gmail API", e)
+            Result.failure(e)
+        }
+    }
+
+    private fun sendEmailViaSmtp(
+        fromEmail: String,
+        appPassword: String,
+        to: String,
+        subject: String,
+        body: String
+    ): Result<Unit> {
+        return try {
+            val props = Properties().apply {
+                put("mail.smtp.auth", "true")
+                put("mail.smtp.starttls.enable", "true")
+                put("mail.smtp.host", "smtp.gmail.com")
+                put("mail.smtp.port", "587")
+            }
+
+            val session = Session.getInstance(props, object : Authenticator() {
+                override fun getPasswordAuthentication(): PasswordAuthentication {
+                    return PasswordAuthentication(fromEmail, appPassword)
+                }
+            })
+
+            val message = MimeMessage(session).apply {
+                setFrom(InternetAddress(fromEmail))
+                setRecipients(javax.mail.Message.RecipientType.TO, InternetAddress.parse(to))
+                setSubject(subject)
+                setText(body)
+            }
+
+            Transport.send(message)
+            Log.d(TAG, "Email sent successfully via SMTP to $to")
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error sending email via SMTP", e)
             Result.failure(e)
         }
     }

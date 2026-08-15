@@ -143,18 +143,48 @@ class MainActivity : AppCompatActivity() {
 
     private fun ensureAccountConfigured() {
         lifecycleScope.launch {
+            val useSmtp = DbUtil.getBooleanSetting(this@MainActivity, SettingKeys.USE_SMTP)
             val account = DbUtil.getStringSetting(this@MainActivity, SettingKeys.GOOGLE_ACCOUNT)
-            if (account.isNullOrEmpty()) {
-                accountManager?.pickAccount()
-            } else {
+            
+            if (useSmtp) {
+                // SMTP 사용 중이면 OAuth 체크 건너뜀
+                checkNotificationAccess()
+            } else if (!account.isNullOrEmpty()) {
                 // 계정이 이미 있으면 알림 권한 단계로 이동
                 checkNotificationAccess()
                 // 이미 계정이 있고 권한이 확인된 상태면 최종 인증 확인만 수행
                 if (isNotificationServiceEnabled()) {
                     accountManager?.authorizeAccount(account)
                 }
+            } else {
+                // 아무 설정도 되어 있지 않은 경우 선택 다이얼로그 표시
+                showForwardingMethodSelectionDialog()
             }
         }
+    }
+
+    private fun showForwardingMethodSelectionDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("전송 방식 선택")
+            .setMessage("이메일 전송 방식을 설정해야 앱 기능을 시작할 수 있습니다.")
+            .setPositiveButton("구글 로그인 (OAuth)") { _, _ ->
+                accountManager?.pickAccount()
+            }
+            .setNeutralButton("SMTP (앱 비밀번호)") { _, _ ->
+                val navController = findNavController(R.id.nav_host_fragment_content_main)
+                navController.navigate(R.id.SettingsFragment)
+            }
+            .setOnDismissListener {
+                // 아무것도 선택하지 않고 닫으면 앱 종료
+                lifecycleScope.launch {
+                    val useSmtp = DbUtil.getBooleanSetting(this@MainActivity, SettingKeys.USE_SMTP)
+                    val account = DbUtil.getStringSetting(this@MainActivity, SettingKeys.GOOGLE_ACCOUNT)
+                    if (!useSmtp && account.isNullOrEmpty()) {
+                        finish()
+                    }
+                }
+            }
+            .show()
     }
 
     private fun checkNotificationAccess() {

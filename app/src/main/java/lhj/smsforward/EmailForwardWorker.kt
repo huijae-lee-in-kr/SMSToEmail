@@ -27,12 +27,23 @@ class EmailForwardWorker(context: Context, params: WorkerParameters) : Coroutine
 
         val db = AppDatabase.getDatabase(applicationContext)
         return try {
-            val result = EmailSender.sendEmail(applicationContext, accountName, recipientEmail, "Forwarded SMS from $sender", body)
+            val useSmtp = DbUtil.getBooleanSetting(applicationContext, SettingKeys.USE_SMTP)
+            val appPassword = DbUtil.getStringSetting(applicationContext, SettingKeys.APP_PASSWORD)
+            
+            val result = EmailSender.sendEmail(
+                applicationContext, 
+                accountName, 
+                recipientEmail, 
+                "Forwarded SMS from $sender", 
+                body,
+                useSmtp,
+                appPassword
+            )
             
             val isSuccess = result.isSuccess
             val errorMessage = result.exceptionOrNull()?.message
 
-            addDebugLog(applicationContext, "SEND", "Email 전송 결과 (Retry: $runAttemptCount): ${if (isSuccess) "성공" else "실패"}", 
+            addDebugLog(applicationContext, "SEND", "Email 전송 결과 (SMTP: $useSmtp, Retry: $runAttemptCount): ${if (isSuccess) "성공" else "실패"}",
                 "수신자: $recipientEmail\n에러: ${errorMessage ?: "없음"}")
 
             db.appDao().insertHistory(
