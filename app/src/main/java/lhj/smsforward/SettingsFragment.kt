@@ -115,18 +115,6 @@ class SettingsFragment : Fragment() {
             findNavController().navigate(R.id.action_SettingsFragment_to_DebugConsoleFragment)
         }
 
-        binding.switchUseSmtp.setOnCheckedChangeListener { _, isChecked ->
-            if (isChecked) {
-                showInputPasswordDialog()
-            } else {
-                updateAppPasswordLayout(false)
-                lifecycleScope.launch {
-                    DbUtil.setSetting(requireContext(), SettingKeys.USE_SMTP, false)
-                }
-            }
-
-        }
-
         binding.showAppPasswd.setOnCheckedChangeListener { _, isChecked ->
             if (isChecked) {
                 lifecycleScope.launch {
@@ -159,6 +147,16 @@ class SettingsFragment : Fragment() {
                 }
             } else {
                 updateAppPasswordLayout(false)
+            }
+            binding.switchUseSmtp.setOnCheckedChangeListener { _, isChecked ->
+                if (isChecked) {
+                    showInputPasswordDialog()
+                } else {
+                    updateAppPasswordLayout(false)
+                    lifecycleScope.launch {
+                        DbUtil.setSetting(requireContext(), SettingKeys.USE_SMTP, false)
+                    }
+                }
             }
         }
     }

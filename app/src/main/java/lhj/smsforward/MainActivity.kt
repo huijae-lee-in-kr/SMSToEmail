@@ -97,9 +97,17 @@ class MainActivity : AppCompatActivity() {
         initializeWebHook()
 
         // 계정 설정 완료 후 알림 권한 체크를 수행하도록 콜백 등록
-        accountManager = CustomAccountManager(this, authLauncher) {
-            checkNotificationAccess()
-        }
+        accountManager = CustomAccountManager(
+            activity = this, 
+            authLauncher = authLauncher, 
+            onLoginFailed = { _ ->
+                // 로그인 실패/취소 시 전송 방식 선택 다이얼로그 재표시
+                showForwardingMethodSelectionDialog()
+            },
+            onAccountConfigured = {
+                checkNotificationAccess()
+            }
+        )
     }
 
     override fun onDestroy() {
@@ -163,11 +171,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var isPickingAccount = false
+
     private fun showForwardingMethodSelectionDialog() {
         MaterialAlertDialogBuilder(this)
             .setTitle("전송 방식 선택")
             .setMessage("이메일 전송 방식을 설정해야 앱 기능을 시작할 수 있습니다.")
             .setPositiveButton("구글 로그인 (OAuth)") { _, _ ->
+                isPickingAccount = true
                 accountManager?.pickAccount()
             }
             .setNeutralButton("SMTP (앱 비밀번호)") { _, _ ->
@@ -175,6 +186,10 @@ class MainActivity : AppCompatActivity() {
                 navController.navigate(R.id.SettingsFragment)
             }
             .setOnDismissListener {
+                if (isPickingAccount) {
+                    isPickingAccount = false
+                    return@setOnDismissListener
+                }
                 // 아무것도 선택하지 않고 닫으면 앱 종료
                 lifecycleScope.launch {
                     val useSmtp = DbUtil.getBooleanSetting(this@MainActivity, SettingKeys.USE_SMTP)

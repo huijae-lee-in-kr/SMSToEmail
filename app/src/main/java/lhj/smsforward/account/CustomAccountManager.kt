@@ -7,11 +7,14 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.auth.UserRecoverableAuthException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +26,8 @@ import lhj.smsforward.db.SettingKeys
 class CustomAccountManager (
     private val activity: FragmentActivity,
     private val authLauncher: ActivityResultLauncher<Intent>,
-    private val onAccountConfigured: () -> Unit
+    private val onLoginFailed: ((String) -> Unit)? = null,
+    private val onAccountConfigured: () -> Unit = {}
 ){
 
     fun pickAccount() {
@@ -35,8 +39,13 @@ class CustomAccountManager (
             .setServerClientId(clientId)
             .build()
 
+        val signInWithGoogleOption = GetSignInWithGoogleOption.Builder(
+            serverClientId = clientId
+        ).build()
+
         val request: GetCredentialRequest = GetCredentialRequest.Builder()
             .addCredentialOption(googleIdOption)
+            .addCredentialOption(signInWithGoogleOption)
             .build()
 
         activity.lifecycleScope.launch {
@@ -59,9 +68,21 @@ class CustomAccountManager (
                     Toast.makeText(activity, "로그인 완료: $email", Toast.LENGTH_SHORT).show()
                     authorizeAccount(email)
                 }
+            } catch (e: NoCredentialException) {
+                Log.e("CustomAccountManager", "No credentials available", e)
+                val msg = "기기에 등록된 Google 계정이 없습니다. 계정을 추가해 주세요."
+                Toast.makeText(activity, msg, Toast.LENGTH_LONG).show()
+                onLoginFailed?.invoke(msg)
+            } catch (e: GetCredentialCancellationException) {
+                Log.e("CustomAccountManager", "Credential retrieval cancelled", e)
+                val msg = "로그인이 취소되었습니다."
+                Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show()
+                onLoginFailed?.invoke(msg)
             } catch (e: GetCredentialException) {
-                Log.e("SettingsFragment", "Credential Manager failed", e)
-                Toast.makeText(activity, "로그인 실패: ${e.message}", Toast.LENGTH_SHORT).show()
+                Log.e("CustomAccountManager", "Credential Manager failed", e)
+                val msg = "로그인 실패: ${e.message}"
+                Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show()
+                onLoginFailed?.invoke(msg)
             }
         }
     }
