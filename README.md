@@ -31,20 +31,51 @@ SMSToEmail은 특정 키워드가 포함된 SMS 수신 시 해당 메시지를 �
 
 ---
 
-## 🛠️ 빌드 및 환경 설정 (Setup & Build)
-`local.properties` 파일에 아래 환경 변수를 설정합니다:
-```properties
-google_client_web_id=[Google Cloud Web Application Client ID]
+## 🛠️ 빌드 및 환경 설정 가이드 (Setup & Build Guide)
+
+### 1. 구글 클라이언트 웹 ID (`google_client_web_id`) 발급 및 설정
+
+Google Credential Manager 로그인 및 OAuth 연동을 위한 웹 클라이언트 ID 발급 방법:
+
+1. [Google Cloud Console](https://console.cloud.google.com/) 접속 및 로그인
+2. 프로젝트 선택 ➡️ **API 및 서비스 (APIs & Services)** ➡️ **사용자 인증 정보 (Credentials)** 메뉴 이동
+3. 상단 **`+ 사용자 인증 정보 만들기 (Create Credentials)`** ➡️ **`OAuth 클라이언트 ID (OAuth Client ID)`** 선택
+4. 애플리케이션 유형: **`웹 애플리케이션 (Web application)`** 선택
+5. 생성 완료 후 발급된 **클라이언트 ID (Client ID)** 값 복사
+6. 프로젝트 루트의 `local.properties` 파일에 아래와 같이 추가:
+   ```properties
+   google_client_web_id=YOUR_GOOGLE_CLIENT_WEB_ID.apps.googleusercontent.com
+   ```
+
+---
+
+### 2. 키스토어 파일 (`keystore.jks`) 생성 가이드
+
+앱 서명(SigningConfig)을 위해 프로젝트 디렉토리에 `keystore.jks` 파일이 필요합니다.
+
+터미널/명령 프롬프트에서 아래 명령어(`keytool`)를 실행하여 `keystore.jks` 파일을 생성합니다:
+
+```bash
+keytool -genkeypair -v -keystore keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias key0 -storepass 123456 -keypass 123456
 ```
 
-### 빌드 및 테스트 명령어
+> [!NOTE]
+> `app/build.gradle.kts`에 설정된 기본 키 정보:
+> - **파일 이름 / 경로**: `keystore.jks`
+> - **Alias (별칭)**: `key0`
+> - **Store Password / Key Password**: `123456`
+
+---
+
+### 3. 빌드 및 테스트 명령어
+
 ```bash
-# 디버그 빌드
+# 디버그 빌드 (keystore.jks 서명 적용)
 ./gradlew assembleDebug
 
 # 유닛 테스트 실행 (JUnit 5 Jupiter)
 ./gradlew testDebugUnitTest
 
-# 프로덕션 릴리즈 빌드 (keystore.jks 서명)
+# 프로덕션 릴리즈 빌드 (keystore.jks 서명 적용)
 ./gradlew assembleRelease
 ```
