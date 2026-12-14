@@ -20,8 +20,8 @@ android {
         applicationId = "lhj.smsforward"
         minSdk = 24
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.0.6"
+        versionCode = 4
+        versionName = "0.0.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         

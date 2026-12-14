@@ -54,7 +54,6 @@ object ForwardingManager {
             addDebugLog(context, "MONITOR", "메시지 수신됨", "발신: $sender\n내용: $body")
             
             val accountName = DbUtil.getStringSetting(context, SettingKeys.GOOGLE_ACCOUNT)
-            val slackWebHook = DbUtil.getStringSetting(context, SettingKeys.SLACK_WEBHOOK)
             val retryCount = DbUtil.getIntSetting(context, SettingKeys.RETRY_COUNT, 1)
             val ruleSets = db.appDao().getAllRuleSetsWithDetails()
             val stamp = System.currentTimeMillis()
@@ -71,26 +70,6 @@ object ForwardingManager {
 
             val ruleNames = matchingRules.joinToString(", ") { it.ruleSet.name }
             addDebugLog(context, "FILTER", "규칙 일치함: $ruleNames", "발신: $sender")
-
-            // Send to Slack via WorkManager
-//            if (!slackWebHook.isNullOrBlank()) {
-//                val slackData = workDataOf(
-//                    "slackWebHook" to slackWebHook,
-//                    "sender" to sender,
-//                    "body" to body,
-//                    "ruleNames" to ruleNames,
-//                    "timestamp" to stamp,
-//                    "retryCount" to retryCount
-//                )
-//
-//                val slackWorkRequest = OneTimeWorkRequestBuilder<SlackForwardWorker>()
-//                    .setInputData(slackData)
-//                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-//                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-//                    .build()
-//
-//                workManager.enqueue(slackWorkRequest)
-//            }
 
             // Send via Email via WorkManager
             if (!accountName.isNullOrBlank()) {

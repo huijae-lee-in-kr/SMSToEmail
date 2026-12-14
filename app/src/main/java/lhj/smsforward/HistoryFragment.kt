@@ -69,12 +69,10 @@ class HistoryFragment : Fragment() {
 
         historyGroup.items.forEach {
             val statusIcon = if (it.isSuccess) "✅"  else "❌"
-            if (it.type == "Slack") {
-                summary += ("Slack: $statusIcon \n")
-            } else if (it.type == "Email") {
+            if (it.type == "Email") {
                 summary += ("Email: ${it.recipientEmail}: $statusIcon\n")
             } else {
-                summary += ("Unknown: $statusIcon\n")
+                summary += ("${it.type}: $statusIcon\n")
             }
         }
 
@@ -167,12 +165,10 @@ class HistoryFragment : Fragment() {
             var status = ""
             group.items.forEach {
                 val statusIcon = if (it.isSuccess) "✅"  else "❌"
-                if (it.type == "Slack") {
-                    status += ("Slack: $statusIcon \n")
-                } else if (it.type == "Email") {
+                if (it.type == "Email") {
                     status += ("Email: ${it.recipientEmail}: $statusIcon\n")
                 } else {
-                    status += ("Unknown: $statusIcon\n")
+                    status += ("${it.type}: $statusIcon\n")
                 }
             }
 
