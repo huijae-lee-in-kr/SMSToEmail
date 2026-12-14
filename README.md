@@ -58,9 +58,9 @@ Google Credential Manager 로그인 및 OAuth 연동을 위한 웹 클라이언�
 2. **`APK`** 선택 후 **`Next`** 클릭
 3. **Key store path** 항목 아래의 **`Create new...`** 버튼 클릭
 4. **Key store path**: 저장 위치를 프로젝트 루트 디렉토리의 `keystore.jks`로 지정
-5. **Password / Confirm**: `123456` 입력
-6. **Alias**: `key0` 입력
-7. **Key Password / Confirm**: `123456` 입력
+5. **Password / Confirm**: [password] 입력
+6. **Alias**: [alias] 입력
+7. **Key Password / Confirm**: [password] 입력
 8. **First and Last Name** 등의 인증 정보(예: `Android`) 작성 후 **`OK`** 클릭하여 생성
 
 #### 📍 방법 B. 터미널 (keytool 커맨드) 이용
