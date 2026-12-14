@@ -1,11 +1,13 @@
 package lhj.smsforward
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -19,14 +21,19 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import lhj.smsforward.account.CustomAccountManager
 import lhj.smsforward.databinding.FragmentSettingsBinding
 import lhj.smsforward.db.AppDatabase
 import lhj.smsforward.db.DbUtil
 import lhj.smsforward.db.Keyword
+import lhj.smsforward.db.Recipient
 import lhj.smsforward.db.RuleSet
 import lhj.smsforward.db.SettingKeys
+import org.json.JSONArray
+import org.json.JSONObject
 
 class SettingsFragment : Fragment() {
 
@@ -35,6 +42,8 @@ class SettingsFragment : Fragment() {
 
     private var accountManager: CustomAccountManager? = null
     private lateinit var authLauncher: ActivityResultLauncher<Intent>
+    private lateinit var exportLauncher: ActivityResultLauncher<Intent>
+    private lateinit var importLauncher: ActivityResultLauncher<Intent>
 
     private lateinit var spinnerAdapter: ArrayAdapter<String>
 
@@ -45,6 +54,23 @@ class SettingsFragment : Fragment() {
                 Toast.makeText(requireContext(), "권한 허용 완료", Toast.LENGTH_SHORT).show()
             }
         }
+
+        exportLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == Activity.RESULT_OK) {
+                result.data?.data?.let { uri ->
+                    exportRulesToJson(uri)
+                }
+            }
+        }
+
+        importLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == Activity.RESULT_OK) {
+                result.data?.data?.let { uri ->
+                    importRulesFromJson(uri)
+                }
+            }
+        }
+
         spinnerAdapter = ArrayAdapter<String>(
             requireContext(),
             android.R.layout.simple_spinner_item,
@@ -88,6 +114,23 @@ class SettingsFragment : Fragment() {
             showPermissionsDialog()
         }
 
+        binding.btnExport.setOnClickListener {
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+                putExtra(Intent.EXTRA_TITLE, "smstoemail_backup.json")
+            }
+            exportLauncher.launch(intent)
+        }
+
+        binding.btnImport.setOnClickListener {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+            }
+            importLauncher.launch(intent)
+        }
+
         lifecycleScope.launch {
             val isEnabled = DbUtil.getBooleanSetting(requireContext(), SettingKeys.DEBUG_ENABLED)
             binding.switchDebugLog.isChecked = isEnabled
@@ -106,6 +149,86 @@ class SettingsFragment : Fragment() {
         lifecycleScope.launch {
             val retryCount = DbUtil.getIntSetting(requireContext(), SettingKeys.RETRY_COUNT, 1)
             binding.spinnerRetry.setSelection(retryCount)
+        }
+    }
+
+    private fun exportRulesToJson(uri: Uri) {
+        val db = AppDatabase.getDatabase(requireContext())
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val rules = db.appDao().getAllRuleSetsWithDetails()
+                val jsonArray = JSONArray()
+                for (ruleWithDetails in rules) {
+                    val ruleObj = JSONObject().apply {
+                        put("name", ruleWithDetails.ruleSet.name)
+                        
+                        val kwArray = JSONArray()
+                        for (kw in ruleWithDetails.keywords) {
+                            kwArray.put(kw.word)
+                        }
+                        put("keywords", kwArray)
+
+                        val recArray = JSONArray()
+                        for (rec in ruleWithDetails.recipients) {
+                            recArray.put(rec.email)
+                        }
+                        put("recipients", recArray)
+                    }
+                    jsonArray.put(ruleObj)
+                }
+
+                requireContext().contentResolver.openOutputStream(uri)?.use { outputStream ->
+                    outputStream.write(jsonArray.toString(4).toByteArray())
+                }
+
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(requireContext(), "규칙 데이터를 성공적으로 내보냈습니다.", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                Log.e("Export", "Error exporting rules", e)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(requireContext(), "내보내기 실패: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun importRulesFromJson(uri: Uri) {
+        val db = AppDatabase.getDatabase(requireContext())
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val jsonString = requireContext().contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: return@launch
+                val jsonArray = JSONArray(jsonString)
+
+                for (i in 0 until jsonArray.length()) {
+                    val ruleObj = jsonArray.getJSONObject(i)
+                    val name = ruleObj.getString("name")
+                    
+                    val ruleId = db.appDao().insertRuleSet(RuleSet(name = name))
+                    val ruleSetIdInt = ruleId.toInt()
+
+                    val kwArray = ruleObj.getJSONArray("keywords")
+                    for (j in 0 until kwArray.length()) {
+                        val word = kwArray.getString(j)
+                        db.appDao().insertKeyword(Keyword(ruleSetId = ruleSetIdInt, word = word))
+                    }
+
+                    val recArray = ruleObj.getJSONArray("recipients")
+                    for (k in 0 until recArray.length()) {
+                        val email = recArray.getString(k)
+                        db.appDao().insertRecipient(Recipient(ruleSetId = ruleSetIdInt, name = email, email = email))
+                    }
+                }
+
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(requireContext(), "규칙 데이터를 성공적으로 불러왔습니다.", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                Log.e("Import", "Error importing rules", e)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(requireContext(), "불러오기 실패: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 

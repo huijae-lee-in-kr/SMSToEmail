@@ -44,6 +44,8 @@ class MainFragment : Fragment() {
 
         loadData()
 
+        binding.textAppVersion.text = "v${BuildConfig.VERSION_NAME}"
+
         val mainActivity = activity as? MainActivity
         mainActivity?.findViewById<View>(R.id.fab)?.setOnClickListener {
             addNewRule()

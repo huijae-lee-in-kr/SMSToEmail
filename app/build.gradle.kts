@@ -55,8 +55,7 @@ android {
             )
         }
         debug {
-            // debug 빌드에서는 기본 디버그 서명을 사용하도록 수정 (keystore 파일 부재 대비)
-            // signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
