@@ -70,7 +70,7 @@ android {
             val output = this as com.android.build.gradle.internal.api.ApkVariantOutputImpl
             val versionName = variant.versionName
             // 파일명에 버전 정보를 포함하도록 수정 (버전을 빌드 타입 앞에 배치)
-            output.outputFileName = "SMSForward-v${versionName}-${variant.name}.apk"
+            output.outputFileName = "SMSToEmail-v${versionName}-${variant.name}.apk"
         }
     }
 
