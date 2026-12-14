@@ -51,10 +51,20 @@ Google Credential Manager 로그인 및 OAuth 연동을 위한 웹 클라이언�
 
 ### 2. 키스토어 파일 (`keystore.jks`) 생성 가이드
 
-앱 서명(SigningConfig)을 위해 프로젝트 디렉토리에 `keystore.jks` 파일이 필요합니다.
+앱 서명(SigningConfig)을 위해 프로젝트 디렉토리에 `keystore.jks` 파일이 필요합니다. 아래 두 가지 방법 중 편한 방법으로 생성할 수 있습니다.
 
-터미널/명령 프롬프트에서 아래 명령어(`keytool`)를 실행하여 `keystore.jks` 파일을 생성합니다:
+#### 📍 방법 A. 안드로이드 스튜디오 GUI 메뉴 이용 (추천)
+1. Android Studio 상단 메뉴 ➡️ **`Build`** ➡️ **`Generate Signed Bundle / APK...`** 선택
+2. **`APK`** 선택 후 **`Next`** 클릭
+3. **Key store path** 항목 아래의 **`Create new...`** 버튼 클릭
+4. **Key store path**: 저장 위치를 프로젝트 루트 디렉토리의 `keystore.jks`로 지정
+5. **Password / Confirm**: `123456` 입력
+6. **Alias**: `key0` 입력
+7. **Key Password / Confirm**: `123456` 입력
+8. **First and Last Name** 등의 인증 정보(예: `Android`) 작성 후 **`OK`** 클릭하여 생성
 
+#### 📍 방법 B. 터미널 (keytool 커맨드) 이용
+터미널/명령 프롬프트에서 아래 명령어(`keytool`)를 실행하여 생성합니다:
 ```bash
 keytool -genkeypair -v -keystore keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias key0 -storepass 123456 -keypass 123456
 ```
