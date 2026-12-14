@@ -69,23 +69,3 @@ Google Credential Manager 로그인 및 OAuth 연동을 위한 웹 클라이언�
 keytool -genkeypair -v -keystore keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias key0 -storepass 123456 -keypass 123456
 ```
 
-> [!NOTE]
-> `app/build.gradle.kts`에 설정된 기본 키 정보:
-> - **파일 이름 / 경로**: `keystore.jks`
-> - **Alias (별칭)**: `key0`
-> - **Store Password / Key Password**: `123456`
-
----
-
-### 3. 빌드 및 테스트 명령어
-
-```bash
-# 디버그 빌드 (keystore.jks 서명 적용)
-./gradlew assembleDebug
-
-# 유닛 테스트 실행 (JUnit 5 Jupiter)
-./gradlew testDebugUnitTest
-
-# 프로덕션 릴리즈 빌드 (keystore.jks 서명 적용)
-./gradlew assembleRelease
-```
